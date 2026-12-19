@@ -1,0 +1,14 @@
+{
+  "name": "moman-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Moman App — Aplikasi web pencatat keuangan pribadi (local-first & siap AWS)",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix Moman_App run dev",
+    "build:client": "npm --prefix Moman_App run build",
+    "db:generate": "npm --prefix server run db:generate",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:seed": "npm --prefix server run db:seed"
+  }
+}
