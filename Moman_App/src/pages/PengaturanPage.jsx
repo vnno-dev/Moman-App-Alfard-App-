@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CategoryManagerModal } from '../components/categories/CategoryManagerModal';
 import { SyncBadge } from '../components/layout/SyncBadge';
@@ -27,6 +27,10 @@ export function PengaturanPage() {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const clearAuth = useAuthStore((s) => s.clearAuth);
+
+  if (isAuthenticated) {
+    return <Navigate to="/catat" replace />;
+  }
 
   // Profil
   const [nameDraft, setNameDraft] = useState(null);

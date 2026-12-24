@@ -1,38 +1,40 @@
-import { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AppShell } from './components/layout/AppShell';
-import { ToastContainer } from './components/ui/ToastContainer';
-import { authClient } from './lib/authClient';
-import { ensureLocalDefaultCategories } from './lib/db';
-import { dataRepository } from './services/dataRepository';
-import { syncManager } from './services/syncManager';
-import { useAppStore } from './stores/useAppStore';
-import { useAuthStore } from './stores/useAuthStore';
+import { Suspense, lazy, useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AppShell } from "./components/layout/AppShell";
+import { ToastContainer } from "./components/ui/ToastContainer";
+import { authClient } from "./lib/authClient";
+import { ensureLocalDefaultCategories } from "./lib/db";
+import { dataRepository } from "./services/dataRepository";
+import { syncManager } from "./services/syncManager";
+import { useAppStore } from "./stores/useAppStore";
+import { useAuthStore } from "./stores/useAuthStore";
 
 const CatatPage = lazy(() =>
-  import('./pages/CatatPage').then((m) => ({ default: m.CatatPage }))
+  import("./pages/CatatPage").then((m) => ({ default: m.CatatPage })),
 );
 const RiwayatPage = lazy(() =>
-  import('./pages/RiwayatPage').then((m) => ({ default: m.RiwayatPage }))
+  import("./pages/RiwayatPage").then((m) => ({ default: m.RiwayatPage })),
 );
 const AnalisisPage = lazy(() =>
-  import('./pages/AnalisisPage').then((m) => ({ default: m.AnalisisPage }))
+  import("./pages/AnalisisPage").then((m) => ({ default: m.AnalisisPage })),
 );
 const PengaturanPage = lazy(() =>
-  import('./pages/PengaturanPage').then((m) => ({ default: m.PengaturanPage }))
+  import("./pages/PengaturanPage").then((m) => ({ default: m.PengaturanPage })),
 );
 const LoginPage = lazy(() =>
-  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+  import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })),
 );
 const RegisterPage = lazy(() =>
-  import('./pages/RegisterPage').then((m) => ({ default: m.RegisterPage }))
+  import("./pages/RegisterPage").then((m) => ({ default: m.RegisterPage })),
 );
 const ResetPasswordPage = lazy(() =>
-  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
+  import("./pages/ResetPasswordPage").then((m) => ({
+    default: m.ResetPasswordPage,
+  })),
 );
 const OtpPage = lazy(() =>
-  import('./pages/OtpPage').then((m) => ({ default: m.OtpPage }))
+  import("./pages/OtpPage").then((m) => ({ default: m.OtpPage })),
 );
 
 function RouteFallback() {
@@ -95,13 +97,13 @@ function AppBootstrap() {
       setOnline(false);
     };
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
 
     return () => {
       active = false;
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
     };
   }, [setOnline, setUser, clearAuth]);
 

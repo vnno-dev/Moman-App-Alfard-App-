@@ -8,7 +8,6 @@ import {
   Settings,
   Wallet,
   LogOut,
-  UserCog,
 } from 'lucide-react';
 import { authClient } from '../../lib/authClient';
 import { clearUserSyncedCache } from '../../lib/db';
@@ -26,7 +25,6 @@ const NAV_ITEMS = [
 function AccountGearMenu({ user, placement = 'bottom', onLogout }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
-  const navigate = useNavigate();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -84,19 +82,6 @@ function AccountGearMenu({ user, placement = 'bottom', onLogout }) {
               role="menuitem"
               onClick={() => {
                 setOpen(false);
-                navigate('/pengaturan');
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-ink transition-colors hover:bg-subtle"
-            >
-              <UserCog className="h-4 w-4 text-ink-secondary" aria-hidden="true" />
-              <span>Pengaturan Akun</span>
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
                 onLogout();
               }}
               className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-expense transition-colors hover:bg-expense-soft"
@@ -119,7 +104,10 @@ export function AppShell() {
   const queryClient = useQueryClient();
   const location = useLocation();
 
-  const currentNav = NAV_ITEMS.find((item) => location.pathname.startsWith(item.to));
+  const visibleNavItems = isAuthenticated
+    ? NAV_ITEMS.filter((item) => item.to !== '/pengaturan')
+    : NAV_ITEMS;
+  const currentNav = visibleNavItems.find((item) => location.pathname.startsWith(item.to));
 
   const handleLogout = async () => {
     try {
@@ -158,7 +146,7 @@ export function AppShell() {
         </div>
 
         <nav aria-label="Navigasi utama" className="flex-1 space-y-1 p-3">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -184,10 +172,10 @@ export function AppShell() {
 
           {isAuthenticated && user ? (
             <div className="flex items-center gap-2 rounded-xl border border-line-muted bg-canvas p-2">
-              <Link to="/pengaturan" className="min-w-0 flex-1 px-1">
+              <div className="min-w-0 flex-1 px-1">
                 <p className="truncate text-xs font-semibold text-ink">{user.name}</p>
                 <p className="truncate text-[11px] text-ink-muted">{user.email}</p>
-              </Link>
+              </div>
               <AccountGearMenu
                 user={user}
                 placement="top"
@@ -245,9 +233,11 @@ export function AppShell() {
       {/* Bottom Navigation Mobile (< 768px) */}
       <nav
         aria-label="Navigasi bawah"
-        className="fixed inset-x-0 bottom-0 z-40 grid h-14 grid-cols-4 border-t border-line bg-surface md:hidden"
+        className={`fixed inset-x-0 bottom-0 z-40 grid h-14 border-t border-line bg-surface md:hidden ${
+          visibleNavItems.length === 3 ? 'grid-cols-3' : 'grid-cols-4'
+        }`}
       >
-        {NAV_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
