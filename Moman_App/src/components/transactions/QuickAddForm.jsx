@@ -22,6 +22,15 @@ const QUICK_AMOUNTS = {
   ],
 };
 
+function getYesterdayDateString() {
+  const date = new Date();
+  date.setDate(date.getDate() - 1);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export function QuickAddForm({
   categories = [],
   onSubmit,
@@ -35,6 +44,9 @@ export function QuickAddForm({
   const [transactionDate, setTransactionDate] = useState(getTodayDateString);
   const [error, setError] = useState('');
 
+  const todayStr = getTodayDateString();
+  const yesterdayStr = getYesterdayDateString();
+
   const filteredCategories = categories.filter(
     (c) => !c.isArchived && (c.type === type || c.type === 'both')
   );
@@ -45,10 +57,15 @@ export function QuickAddForm({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError('');
 
     if (!amount || amount <= 0) {
       setError('Masukkan nominal transaksi lebih dari Rp0.');
+      return;
+    }
+    if (amount > 999_999_999_999) {
+      setError('Nominal terlalu besar (maksimal Rp999.999.999.999).');
       return;
     }
     if (!effectiveCategoryId) {
@@ -61,7 +78,7 @@ export function QuickAddForm({
       amount,
       categoryId: effectiveCategoryId,
       note,
-      transactionDate: transactionDate || getTodayDateString(),
+      transactionDate: transactionDate || todayStr,
     });
 
     setAmount(0);
@@ -72,25 +89,33 @@ export function QuickAddForm({
     <Card>
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Segmented Switch Datar */}
-        <div className="grid grid-cols-2 gap-1 rounded-md bg-[#EEF1F4] p-1">
+        <div
+          role="tablist"
+          aria-label="Jenis transaksi"
+          className="grid grid-cols-2 gap-1.5 rounded-lg bg-subtle p-1"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={type === 'expense'}
             onClick={() => setType('expense')}
-            className={`h-9 rounded text-sm font-medium transition-colors duration-150 ${
+            className={`h-9 rounded-md text-sm font-semibold transition-colors duration-150 ${
               type === 'expense'
-                ? 'border border-[#D5DCE4] bg-white text-[#B91C1C]'
-                : 'text-[#475569] hover:text-[#17202A]'
+                ? 'border border-expense-line bg-surface text-expense shadow-sm'
+                : 'text-ink-secondary hover:text-ink'
             }`}
           >
             Pengeluaran
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={type === 'income'}
             onClick={() => setType('income')}
-            className={`h-9 rounded text-sm font-medium transition-colors duration-150 ${
+            className={`h-9 rounded-md text-sm font-semibold transition-colors duration-150 ${
               type === 'income'
-                ? 'border border-[#D5DCE4] bg-white text-[#166534]'
-                : 'text-[#475569] hover:text-[#17202A]'
+                ? 'border border-income-line bg-surface text-income shadow-sm'
+                : 'text-ink-secondary hover:text-ink'
             }`}
           >
             Pemasukan
@@ -114,14 +139,15 @@ export function QuickAddForm({
               <button
                 key={item.value}
                 type="button"
+                aria-pressed={amount === item.value}
                 onClick={() => {
                   setAmount(item.value);
                   if (error) setError('');
                 }}
                 className={`rounded border px-2.5 py-1.5 text-xs font-medium tabular-nums transition-colors duration-150 ${
                   amount === item.value
-                    ? 'border-[#1E3A5F] bg-[#EAF0F6] text-[#1E3A5F]'
-                    : 'border-[#D5DCE4] bg-[#EEF1F4] text-[#17202A] hover:bg-[#E2E8F0]'
+                    ? 'border-brand bg-brand-soft text-brand'
+                    : 'border-line bg-subtle text-ink hover:bg-[#E2E8F0]'
                 }`}
               >
                 {item.label}
@@ -133,12 +159,12 @@ export function QuickAddForm({
         {/* Grid Kategori */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#475569]">Kategori</span>
+            <span className="text-xs font-medium text-ink-secondary">Kategori</span>
             {onManageCategories && (
               <button
                 type="button"
                 onClick={onManageCategories}
-                className="text-xs font-medium text-[#1D4ED8] hover:underline"
+                className="text-xs font-medium text-brand-link hover:underline"
               >
                 Kelola kategori
               </button>
@@ -152,11 +178,12 @@ export function QuickAddForm({
                 <button
                   key={cat.id}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => setCategoryId(cat.id)}
                   className={`flex flex-col items-center justify-center gap-1.5 rounded-md border p-2 text-center transition-colors duration-150 ${
                     selected
-                      ? 'border-[#1E3A5F] bg-[#EAF0F6] text-[#1E3A5F]'
-                      : 'border-[#D5DCE4] bg-white text-[#475569] hover:bg-[#F8FAFC]'
+                      ? 'border-brand bg-brand-soft text-brand'
+                      : 'border-line bg-surface text-ink-secondary hover:bg-[#F8FAFC]'
                   }`}
                 >
                   <CategoryIcon
@@ -176,20 +203,46 @@ export function QuickAddForm({
         {/* Tanggal & Catatan */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label htmlFor="tx-date" className="block text-xs font-medium text-[#475569]">
-              Tanggal Transaksi
-            </label>
+            <div className="flex items-center justify-between">
+              <label htmlFor="tx-date" className="block text-xs font-medium text-ink-secondary">
+                Tanggal Transaksi
+              </label>
+              <div className="flex items-center gap-2 text-[11px] font-medium">
+                <button
+                  type="button"
+                  onClick={() => setTransactionDate(todayStr)}
+                  className={
+                    transactionDate === todayStr
+                      ? 'text-brand underline'
+                      : 'text-ink-muted hover:text-ink'
+                  }
+                >
+                  Hari ini
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTransactionDate(yesterdayStr)}
+                  className={
+                    transactionDate === yesterdayStr
+                      ? 'text-brand underline'
+                      : 'text-ink-muted hover:text-ink'
+                  }
+                >
+                  Kemarin
+                </button>
+              </div>
+            </div>
             <input
               id="tx-date"
               type="date"
               value={transactionDate}
               onChange={(e) => setTransactionDate(e.target.value)}
-              className="h-10 w-full rounded-md border border-[#D5DCE4] bg-white px-3 text-sm text-[#17202A] transition-colors duration-150 focus:border-[#1E3A5F] focus:outline-none"
+              className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink transition-colors duration-150 focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25"
             />
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="tx-note" className="block text-xs font-medium text-[#475569]">
+            <label htmlFor="tx-note" className="block text-xs font-medium text-ink-secondary">
               Catatan (opsional)
             </label>
             <input
@@ -201,7 +254,7 @@ export function QuickAddForm({
               placeholder={
                 type === 'expense' ? 'Mis. Makan siang' : 'Mis. Gaji bulanan'
               }
-              className="h-10 w-full rounded-md border border-[#D5DCE4] bg-white px-3 text-sm text-[#17202A] placeholder:text-[#64748B] transition-colors duration-150 focus:border-[#1E3A5F] focus:outline-none"
+              className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25"
             />
           </div>
         </div>

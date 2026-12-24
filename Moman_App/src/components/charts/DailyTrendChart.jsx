@@ -12,14 +12,26 @@ import { Card } from '../ui/Card';
 
 export function DailyTrendChart({ data = [] }) {
   const hasSpending = data.some((d) => d.expense > 0);
+  const peakDay = data.reduce(
+    (max, d) => (d.expense > max.expense ? d : max),
+    { day: '-', expense: 0 }
+  );
 
   return (
     <Card className="space-y-4">
-      <div>
-        <h3 className="text-sm font-semibold text-[#17202A]">Tren Pengeluaran Harian</h3>
-        <p className="text-xs text-[#64748B]">
-          Pergerakan pengeluaran harian sepanjang bulan terpilih
-        </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-ink">Tren Pengeluaran Harian</h3>
+          <p className="text-xs text-ink-muted">
+            Pergerakan pengeluaran harian sepanjang bulan terpilih
+          </p>
+        </div>
+        {hasSpending && (
+          <p className="text-xs tabular-nums text-ink-secondary">
+            Puncak tanggal {peakDay.day}:{' '}
+            <span className="font-semibold text-ink">{formatRupiah(peakDay.expense)}</span>
+          </p>
+        )}
       </div>
 
       {!hasSpending ? (

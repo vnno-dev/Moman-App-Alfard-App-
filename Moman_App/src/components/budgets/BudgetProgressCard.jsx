@@ -31,7 +31,7 @@ export function BudgetProgressCard({ budgets = [], todayExpense = 0, monthExpens
 
   return (
     <Card className="space-y-3">
-      <h3 className="border-b border-[#E6EBF0] pb-2 text-sm font-semibold text-[#17202A]">
+      <h3 className="border-b border-line-muted pb-2 text-sm font-semibold text-ink">
         Pantauan Batas Pengeluaran
       </h3>
 
@@ -42,10 +42,10 @@ export function BudgetProgressCard({ budgets = [], todayExpense = 0, monthExpens
           const isWarning = pct >= 80 && pct <= 100;
 
           const barColor = isOver
-            ? 'bg-[#B91C1C]'
+            ? 'bg-expense'
             : isWarning
               ? 'bg-[#B45309]'
-              : 'bg-[#1E3A5F]';
+              : 'bg-brand';
 
           const statusText = isOver
             ? 'Melewati batas'
@@ -56,30 +56,36 @@ export function BudgetProgressCard({ budgets = [], todayExpense = 0, monthExpens
           return (
             <div key={item.id} className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[#17202A]">{item.label}</span>
+                <span className="font-medium text-ink">{item.label}</span>
                 <span
                   className={`font-semibold tabular-nums ${
                     isOver
-                      ? 'text-[#B91C1C]'
+                      ? 'text-expense'
                       : isWarning
-                        ? 'text-[#92400E]'
-                        : 'text-[#166534]'
+                        ? 'text-warn'
+                        : 'text-income'
                   }`}
                 >
-                  {pct}% · {statusText}
+                  {statusText} ({pct}%)
                 </span>
               </div>
 
-              <div className="h-2 w-full overflow-hidden rounded-sm bg-[#EEF1F4]">
+              <div className="h-2 w-full overflow-hidden rounded-sm bg-subtle">
                 <div
                   className={`h-full ${barColor}`}
                   style={{ width: `${Math.min(pct, 100)}%` }}
                 />
               </div>
 
-              <div className="flex justify-between text-[11px] tabular-nums text-[#64748B]">
-                <span>Terpakai: {formatRupiah(item.spent)}</span>
-                <span>Batas: {formatRupiah(item.limit)}</span>
+              <div className="flex flex-wrap justify-between gap-2 text-[11px] tabular-nums text-ink-muted">
+                <span>
+                  Terpakai {formatRupiah(item.spent)} / {formatRupiah(item.limit)}
+                </span>
+                <span className={isOver ? 'font-medium text-expense' : 'font-medium text-ink-secondary'}>
+                  {isOver
+                    ? `Melebihi ${formatRupiah(item.spent - item.limit)}`
+                    : `Sisa batas ${formatRupiah(item.limit - item.spent)}`}
+                </span>
               </div>
             </div>
           );

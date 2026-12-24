@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CategoryIcon } from '../../lib/categoryIcons';
 import {
   CATEGORY_COLOR_PALETTE,
@@ -12,6 +12,7 @@ export function CategoryManagerModal({
   isOpen,
   onClose,
   categories = [],
+  initialCategory = null,
   onCreateCategory,
   onUpdateCategory,
 }) {
@@ -31,6 +32,23 @@ export function CategoryManagerModal({
     setColor(CATEGORY_COLOR_PALETTE[0]);
     setError('');
   };
+
+  useEffect(() => {
+    if (!isOpen) {
+      resetForm();
+      return;
+    }
+    if (initialCategory) {
+      setEditing(initialCategory);
+      setName(initialCategory.name);
+      setType(initialCategory.type);
+      setIcon(initialCategory.icon);
+      setColor(initialCategory.color);
+      setError('');
+    } else {
+      resetForm();
+    }
+  }, [isOpen, initialCategory]);
 
   const startEdit = (cat) => {
     setEditing(cat);
@@ -71,17 +89,17 @@ export function CategoryManagerModal({
       <div className="space-y-5">
         <form
           onSubmit={handleSubmit}
-          className="space-y-3 rounded-md border border-[#D5DCE4] bg-[#F4F6F8] p-4"
+          className="space-y-3 rounded-md border border-line bg-canvas p-4"
         >
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold text-[#17202A]">
+            <h4 className="text-sm font-semibold text-ink">
               {editing ? `Edit Kategori: ${editing.name}` : 'Tambah Kategori Baru'}
             </h4>
             {editing && (
               <button
                 type="button"
                 onClick={resetForm}
-                className="text-xs font-medium text-[#1D4ED8] hover:underline"
+                className="text-xs font-medium text-brand-link hover:underline"
               >
                 Batal edit
               </button>
@@ -102,14 +120,14 @@ export function CategoryManagerModal({
             />
 
             <div className="space-y-1">
-              <label htmlFor="cat-type" className="block text-xs font-medium text-[#475569]">
+              <label htmlFor="cat-type" className="block text-xs font-medium text-ink-secondary">
                 Jenis Transaksi
               </label>
               <select
                 id="cat-type"
                 value={type}
                 onChange={(e) => setType(e.target.value)}
-                className="h-10 w-full rounded-md border border-[#D5DCE4] bg-white px-3 text-sm text-[#17202A] focus:border-[#1E3A5F] focus:outline-none"
+                className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25"
               >
                 <option value="expense">Pengeluaran</option>
                 <option value="income">Pemasukan</option>
@@ -119,7 +137,7 @@ export function CategoryManagerModal({
           </div>
 
           <div className="space-y-1">
-            <span className="block text-xs font-medium text-[#475569]">Warna Label</span>
+            <span className="block text-xs font-medium text-ink-secondary">Warna Label</span>
             <div className="flex flex-wrap gap-2">
               {CATEGORY_COLOR_PALETTE.map((hex) => (
                 <button
@@ -127,8 +145,9 @@ export function CategoryManagerModal({
                   type="button"
                   onClick={() => setColor(hex)}
                   aria-label={`Warna ${hex}`}
+                  aria-pressed={color === hex}
                   className={`h-6 w-6 rounded border-2 transition-colors duration-150 ${
-                    color === hex ? 'border-[#17202A] ring-1 ring-[#17202A]' : 'border-white'
+                    color === hex ? 'border-ink ring-1 ring-ink' : 'border-white'
                   }`}
                   style={{ backgroundColor: hex }}
                 />
@@ -137,18 +156,20 @@ export function CategoryManagerModal({
           </div>
 
           <div className="space-y-1">
-            <span className="block text-xs font-medium text-[#475569]">Ikon Kategori</span>
+            <span className="block text-xs font-medium text-ink-secondary">Ikon Kategori</span>
             <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-11">
               {CATEGORY_ICON_OPTIONS.map((opt) => (
                 <button
                   key={opt.key}
                   type="button"
                   title={opt.label}
+                  aria-label={opt.label}
+                  aria-pressed={icon === opt.key}
                   onClick={() => setIcon(opt.key)}
                   className={`flex h-9 items-center justify-center rounded border transition-colors duration-150 ${
                     icon === opt.key
-                      ? 'border-[#1E3A5F] bg-[#EAF0F6]'
-                      : 'border-[#D5DCE4] bg-white hover:bg-[#EEF1F4]'
+                      ? 'border-brand bg-brand-soft'
+                      : 'border-line bg-surface hover:bg-subtle'
                   }`}
                 >
                   <CategoryIcon name={opt.key} color={color} className="h-4 w-4" />
@@ -164,32 +185,32 @@ export function CategoryManagerModal({
 
         {/* Kategori Kustom */}
         <div className="space-y-2">
-          <h4 className="text-sm font-semibold text-[#17202A]">
+          <h4 className="text-sm font-semibold text-ink">
             Kategori Buatan Sendiri ({customCategories.length})
           </h4>
           {customCategories.length === 0 ? (
-            <p className="rounded-md border border-dashed border-[#D5DCE4] py-4 text-center text-xs text-[#64748B]">
+            <p className="rounded-md border border-dashed border-line py-4 text-center text-xs text-ink-muted">
               Belum ada kategori buatan sendiri.
             </p>
           ) : (
-            <div className="overflow-hidden rounded-md border border-[#D5DCE4] bg-white">
+            <div className="overflow-hidden rounded-md border border-line bg-surface">
               {customCategories.map((cat) => (
                 <div
                   key={cat.id}
-                  className={`flex items-center justify-between border-b border-[#E6EBF0] px-3 py-2 last:border-b-0 ${
-                    cat.isArchived ? 'bg-[#F4F6F8] opacity-65' : ''
+                  className={`flex items-center justify-between border-b border-line-muted px-3 py-2 last:border-b-0 ${
+                    cat.isArchived ? 'bg-canvas opacity-65' : ''
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded border border-[#E6EBF0] bg-[#F8FAFC]">
+                    <span className="flex h-8 w-8 items-center justify-center rounded border border-line-muted bg-[#F8FAFC]">
                       <CategoryIcon name={cat.icon} color={cat.color} className="h-4 w-4" />
                     </span>
                     <div>
-                      <p className="text-sm font-medium text-[#17202A]">
+                      <p className="text-sm font-medium text-ink">
                         {cat.name}
                         {cat.isArchived ? ' (Diarsipkan)' : ''}
                       </p>
-                      <p className="text-xs text-[#64748B]">
+                      <p className="text-xs text-ink-muted">
                         {cat.type === 'expense'
                           ? 'Pengeluaran'
                           : cat.type === 'income'
@@ -202,7 +223,7 @@ export function CategoryManagerModal({
                     <button
                       type="button"
                       onClick={() => startEdit(cat)}
-                      className="text-[#1D4ED8] hover:underline"
+                      className="text-brand-link hover:underline"
                     >
                       Edit
                     </button>
@@ -211,7 +232,7 @@ export function CategoryManagerModal({
                       onClick={() =>
                         onUpdateCategory(cat.id, { isArchived: !cat.isArchived })
                       }
-                      className="text-[#475569] hover:text-[#17202A] hover:underline"
+                      className="text-ink-secondary hover:text-ink hover:underline"
                     >
                       {cat.isArchived ? 'Aktifkan' : 'Arsipkan'}
                     </button>
@@ -224,16 +245,15 @@ export function CategoryManagerModal({
 
         {/* Kategori Bawaan */}
         <div className="space-y-2">
-          <h4 className="text-sm font-semibold text-[#17202A]">Kategori Bawaan</h4>
+          <h4 className="text-sm font-semibold text-ink">Kategori Bawaan</h4>
           <div className="flex flex-wrap gap-1.5">
             {defaultCategories.map((cat) => (
               <span
                 key={cat.id}
-                className="inline-flex items-center gap-1.5 rounded border border-[#D5DCE4] bg-[#F4F6F8] px-2.5 py-1 text-xs text-[#17202A]"
+                className="inline-flex items-center gap-1.5 rounded border border-line bg-canvas px-2.5 py-1 text-xs text-ink"
               >
                 <CategoryIcon name={cat.icon} color={cat.color} className="h-3.5 w-3.5" />
                 <span>{cat.name}</span>
-                <span className="text-[10px] text-[#64748B]">Bawaan</span>
               </span>
             ))}
           </div>

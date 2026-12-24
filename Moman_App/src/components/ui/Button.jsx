@@ -1,16 +1,16 @@
 const VARIANTS = {
   primary:
-    'bg-[#1E3A5F] text-white hover:bg-[#162C49] disabled:bg-[#9CB4CE]',
+    'bg-brand text-white hover:bg-brand-hover disabled:bg-brand-line',
   secondary:
-    'bg-[#EEF1F4] text-[#17202A] border border-[#D5DCE4] hover:bg-[#E2E8F0] disabled:text-[#64748B]',
+    'bg-subtle text-ink border border-line hover:bg-[#E2E8F0] disabled:text-ink-muted',
   outline:
-    'border border-[#D5DCE4] bg-white text-[#17202A] hover:bg-[#EEF1F4] disabled:text-[#64748B]',
+    'border border-line bg-surface text-ink hover:bg-subtle disabled:text-ink-muted',
   danger:
-    'bg-[#B91C1C] text-white hover:bg-[#991B1B] disabled:bg-[#F2C6C6]',
+    'bg-expense text-white hover:bg-danger disabled:bg-expense-line',
   'danger-outline':
-    'border border-[#F2C6C6] bg-white text-[#B91C1C] hover:bg-[#FDF2F2] disabled:text-[#64748B]',
+    'border border-expense-line bg-surface text-expense hover:bg-expense-soft disabled:text-ink-muted',
   ghost:
-    'bg-transparent text-[#475569] hover:bg-[#EEF1F4] hover:text-[#17202A]',
+    'bg-transparent text-ink-secondary hover:bg-subtle hover:text-ink',
 };
 
 const SIZES = {
@@ -33,7 +33,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 font-medium transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30 disabled:cursor-not-allowed ${VARIANTS[variant] || VARIANTS.primary} ${SIZES[size] || SIZES.md} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 disabled:cursor-not-allowed ${VARIANTS[variant] || VARIANTS.primary} ${SIZES[size] || SIZES.md} ${className}`}
       {...props}
     >
       {loading ? 'Memproses...' : children}

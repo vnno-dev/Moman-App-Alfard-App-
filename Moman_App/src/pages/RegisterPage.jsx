@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -15,7 +15,7 @@ import { useAuthStore } from '../stores/useAuthStore';
 const registerSchema = z
   .object({
     name: z.string().trim().min(2, 'Nama minimal 2 karakter'),
-    email: z.string().email('Masukkan alamat email yang valid'),
+    email: z.string().trim().email('Masukkan alamat email yang valid'),
     password: z.string().min(8, 'Kata sandi minimal 8 karakter'),
     confirmPassword: z.string(),
   })
@@ -30,6 +30,11 @@ export function RegisterPage() {
   const showToast = useAppStore((s) => s.showToast);
   const setUser = useAuthStore((s) => s.setUser);
   const [serverError, setServerError] = useState('');
+  const errorRef = useRef(null);
+
+  useEffect(() => {
+    if (serverError) errorRef.current?.focus();
+  }, [serverError]);
 
   const {
     register,
@@ -41,47 +46,73 @@ export function RegisterPage() {
 
   const onSubmit = async (values) => {
     setServerError('');
-    const result = await authClient.signUp.email({
-      name: values.name,
-      email: values.email,
-      password: values.password,
-    });
+    try {
+      const result = await authClient.signUp.email({
+        name: values.name,
+        email: values.email,
+        password: values.password,
+      });
 
-    if (result?.error) {
+      if (result?.error) {
+        setServerError(
+          result.error.message || 'Gagal mendaftar. Email mungkin sudah digunakan.'
+        );
+        return;
+      }
+
+      if (result?.data?.requiresOtp) {
+        navigate('/otp', {
+          replace: true,
+          state: { otpPending: true, mode: 'register', email: values.email },
+        });
+        return;
+      }
+
+      const sessionRes = await authClient.getSession();
+      if (sessionRes?.data?.user) {
+        setUser(sessionRes.data.user);
+        await syncManager.syncAfterAuth();
+        queryClient.invalidateQueries();
+        showToast('Akun dibuat dan catatan lokal disinkronkan ke server.');
+        navigate('/catat', { replace: true });
+      } else {
+        setServerError(
+          'Akun mungkin sudah dibuat tetapi sesi gagal dimulai. Coba masuk atau periksa koneksi ke server.'
+        );
+      }
+    } catch (err) {
       setServerError(
-        result.error.message || 'Gagal mendaftar. Email mungkin sudah digunakan.'
+        err?.message ||
+          'Tidak dapat terhubung ke server. Periksa koneksi atau konfigurasi API.'
       );
-      return;
-    }
-
-    const sessionRes = await authClient.getSession();
-    if (sessionRes?.data?.user) {
-      setUser(sessionRes.data.user);
-      await syncManager.syncAfterAuth();
-      queryClient.invalidateQueries();
-      showToast('Akun dibuat dan catatan lokal disinkronkan ke server.');
-      navigate('/catat', { replace: true });
     }
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F4F6F8] px-4 py-8">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 py-8">
       <div className="w-full max-w-sm space-y-4">
-        <div className="rounded-lg border border-[#D5DCE4] bg-white p-6">
-          <div className="mb-5 flex items-center gap-2.5 border-b border-[#E6EBF0] pb-4">
-            <div className="flex h-7 w-7 items-center justify-center rounded bg-[#1E3A5F] text-white">
-              <Wallet className="h-4 w-4" strokeWidth={2} />
+        <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_3px_rgba(23,32,42,0.06)]">
+          <div className="h-1.5 bg-brand" />
+          <div className="p-6">
+          <div className="mb-5 flex items-center gap-2.5 border-b border-line-muted pb-4">
+            <div className="flex h-8 w-8 items-center justify-center rounded bg-brand text-white">
+              <Wallet className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-base font-semibold text-[#17202A]">Buat Akun Baru</h1>
-              <p className="text-xs text-[#64748B]">
-                Data lokal akan ikut tersimpan ke server
+              <h1 className="text-base font-semibold text-ink">Buat Akun Baru</h1>
+              <p className="text-xs text-ink-muted">
+                Catatan lokal otomatis ikut tersimpan ke server
               </p>
             </div>
           </div>
 
           {serverError && (
-            <div className="mb-4 rounded-md border border-[#E5A4A4] border-l-4 border-l-[#991B1B] bg-[#FDECEC] px-3 py-2 text-xs text-[#991B1B]">
+            <div
+              ref={errorRef}
+              tabIndex={-1}
+              role="alert"
+              className="mb-4 rounded-md border border-danger-line border-l-4 border-l-danger bg-danger-soft px-3 py-2 text-xs text-danger focus:outline-none"
+            >
               {serverError}
             </div>
           )}
@@ -90,6 +121,7 @@ export function RegisterPage() {
             <Input
               id="reg-name"
               label="Nama"
+              autoComplete="name"
               placeholder="Mis. Budi Santoso"
               error={errors.name?.message}
               {...register('name')}
@@ -99,6 +131,7 @@ export function RegisterPage() {
               id="reg-email"
               label="Email"
               type="email"
+              autoComplete="email"
               placeholder="nama@email.com"
               error={errors.email?.message}
               {...register('email')}
@@ -108,6 +141,7 @@ export function RegisterPage() {
               id="reg-password"
               label="Kata Sandi"
               type="password"
+              autoComplete="new-password"
               placeholder="Minimal 8 karakter"
               error={errors.password?.message}
               {...register('password')}
@@ -117,27 +151,29 @@ export function RegisterPage() {
               id="reg-confirm"
               label="Ulangi Kata Sandi"
               type="password"
+              autoComplete="new-password"
               placeholder="Ketik ulang kata sandi"
               error={errors.confirmPassword?.message}
               {...register('confirmPassword')}
             />
 
             <Button type="submit" size="lg" loading={isSubmitting} className="w-full">
-              Daftar
+              Buat Akun
             </Button>
           </form>
 
-          <p className="mt-4 border-t border-[#E6EBF0] pt-4 text-center text-xs text-[#475569]">
+          <p className="mt-4 border-t border-line-muted pt-4 text-center text-xs text-ink-secondary">
             Sudah punya akun?{' '}
-            <Link to="/login" className="font-medium text-[#1D4ED8] hover:underline">
+            <Link to="/login" className="font-medium text-brand-link hover:underline">
               Masuk
             </Link>
           </p>
+          </div>
         </div>
 
         <p className="text-center text-xs">
-          <Link to="/catat" className="text-[#475569] hover:text-[#17202A] hover:underline">
-            Kembali ke halaman Catat
+          <Link to="/catat" className="text-ink-secondary hover:text-ink hover:underline">
+            Lanjut tanpa akun (mode tamu)
           </Link>
         </p>
       </div>

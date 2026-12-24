@@ -5,11 +5,17 @@ export default {
     extend: {
       fontFamily: {
         sans: [
-          '"IBM Plex Sans"',
+          '"Plus Jakarta Sans"',
           'system-ui',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',
+          'sans-serif',
+        ],
+        display: [
+          '"Outfit"',
+          '"Plus Jakarta Sans"',
+          'system-ui',
           'sans-serif',
         ],
       },

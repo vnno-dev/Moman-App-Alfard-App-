@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BudgetProgressCard } from '../components/budgets/BudgetProgressCard';
@@ -44,25 +44,87 @@ export function CatatPage() {
     queryFn: () => dataRepository.listBudgets(),
   });
 
-  const allTransactions = txData?.items || [];
-  const todayTransactions = allTransactions.filter(
-    (item) => String(item.transactionDate).slice(0, 10) === today
-  );
+  const {
+    allTransactions,
+    todayTransactions,
+    todayExpense,
+    monthIncome,
+    monthExpense,
+    monthNetCashFlow,
+    recordedBalance,
+    sevenDayExpense,
+    topExpenseCategories,
+  } = useMemo(() => {
+    const all = txData?.items || [];
+    const todayItems = all.filter(
+      (item) => String(item.transactionDate).slice(0, 10) === today
+    );
+    const tExpense = todayItems
+      .filter((t) => t.type === 'expense')
+      .reduce((acc, t) => acc + Number(t.amount), 0);
 
-  const todayExpense = todayTransactions
-    .filter((t) => t.type === 'expense')
-    .reduce((acc, t) => acc + Number(t.amount), 0);
+    const monthItems = all.filter(
+      (t) => String(t.transactionDate).slice(0, 7) === currentMonth
+    );
+    const mExpense = monthItems
+      .filter((t) => t.type === 'expense')
+      .reduce((acc, t) => acc + Number(t.amount), 0);
+    const mIncome = monthItems
+      .filter((t) => t.type === 'income')
+      .reduce((acc, t) => acc + Number(t.amount), 0);
 
-  const monthTransactions = allTransactions.filter(
-    (t) => String(t.transactionDate).slice(0, 7) === currentMonth
-  );
-  const monthExpense = monthTransactions
-    .filter((t) => t.type === 'expense')
-    .reduce((acc, t) => acc + Number(t.amount), 0);
-  const monthIncome = monthTransactions
-    .filter((t) => t.type === 'income')
-    .reduce((acc, t) => acc + Number(t.amount), 0);
-  const monthBalance = monthIncome - monthExpense;
+    const sevenDaysDate = new Date();
+    sevenDaysDate.setDate(sevenDaysDate.getDate() - 6);
+    const sevenDaysStart = `${sevenDaysDate.getFullYear()}-${String(sevenDaysDate.getMonth() + 1).padStart(2, '0')}-${String(sevenDaysDate.getDate()).padStart(2, '0')}`;
+
+    let total7d = 0;
+    let totalAllIncome = 0;
+    let totalAllExpense = 0;
+    for (const tx of all) {
+      const amt = Number(tx.amount) || 0;
+      const d = String(tx.transactionDate).slice(0, 10);
+      if (tx.type === 'income') {
+        totalAllIncome += amt;
+      } else {
+        totalAllExpense += amt;
+        if (d >= sevenDaysStart && d <= today) {
+          total7d += amt;
+        }
+      }
+    }
+
+    const catMap = new Map(categories.map((c) => [c.id, c]));
+    const catTotals = new Map();
+    for (const tx of monthItems) {
+      if (tx.type !== 'expense') continue;
+      catTotals.set(tx.categoryId, (catTotals.get(tx.categoryId) || 0) + Number(tx.amount));
+    }
+    const topCats = Array.from(catTotals.entries())
+      .map(([id, total]) => {
+        const cat = catMap.get(id);
+        return {
+          id,
+          name: cat?.name || 'Lainnya',
+          color: cat?.color || '#64748B',
+          total,
+          pct: mExpense > 0 ? Math.round((total / mExpense) * 100) : 0,
+        };
+      })
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 3);
+
+    return {
+      allTransactions: all,
+      todayTransactions: todayItems,
+      todayExpense: tExpense,
+      monthIncome: mIncome,
+      monthExpense: mExpense,
+      monthNetCashFlow: mIncome - mExpense,
+      recordedBalance: totalAllIncome - totalAllExpense,
+      sevenDayExpense: total7d,
+      topExpenseCategories: topCats,
+    };
+  }, [txData, categories, today, currentMonth]);
 
   const invalidateFinanceQueries = () => {
     queryClient.invalidateQueries({ queryKey: ['transactions'] });
@@ -108,33 +170,15 @@ export function CatatPage() {
     },
   });
 
+  const remainingTodayCount = Math.max(0, todayTransactions.length - 5);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-xl font-semibold text-[#17202A]">Catat Transaksi</h1>
-        <p className="text-xs text-[#64748B]">
-          Catat pemasukan dan pengeluaran harian.
+        <h1 className="text-xl font-semibold text-ink">Catat Transaksi</h1>
+        <p className="text-xs text-ink-muted">
+          Input cepat pemasukan dan pengeluaran harian.
         </p>
-      </div>
-
-      {/* Strip Ringkasan Kompak Mobile (< lg) */}
-      <div className="grid grid-cols-2 gap-3 lg:hidden">
-        <div className="rounded-lg border border-[#D5DCE4] bg-white px-3.5 py-2.5">
-          <p className="text-xs font-medium text-[#475569]">Keluar Hari Ini</p>
-          <p className="mt-0.5 text-base font-semibold tabular-nums text-[#B91C1C]">
-            {formatRupiah(todayExpense)}
-          </p>
-        </div>
-        <div className="rounded-lg border border-[#D5DCE4] bg-white px-3.5 py-2.5">
-          <p className="text-xs font-medium text-[#475569]">Sisa Bulan Ini</p>
-          <p
-            className={`mt-0.5 text-base font-semibold tabular-nums ${
-              monthBalance < 0 ? 'text-[#B91C1C]' : 'text-[#17202A]'
-            }`}
-          >
-            {formatRupiah(monthBalance)}
-          </p>
-        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -150,59 +194,91 @@ export function CatatPage() {
 
         {/* Kolom Kanan: Ringkasan & Daftar Hari Ini */}
         <div className="space-y-4 lg:col-span-5">
-          <Card className="space-y-4">
-            <div className="flex items-center justify-between border-b border-[#E6EBF0] pb-2.5">
-              <h2 className="text-sm font-semibold text-[#17202A]">
-                Ringkasan Hari Ini & Bulan Ini
-              </h2>
-              <Link
-                to="/riwayat"
-                className="text-xs font-medium text-[#1D4ED8] hover:underline"
-              >
-                Lihat semua
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-md border border-[#F2C6C6] bg-[#FDF2F2] p-3">
-                <p className="text-xs font-medium text-[#475569]">Keluar Hari Ini</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums text-[#B91C1C]">
-                  {formatRupiah(todayExpense)}
+          <Card className="overflow-hidden p-0 md:p-0">
+            <div className="bg-brand px-4 py-4 text-white md:px-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-white/75">
+                  Arus Kas Bulan Ini
                 </p>
-              </div>
-
-              <div className="rounded-md border border-[#D5DCE4] bg-[#F4F6F8] p-3">
-                <p className="text-xs font-medium text-[#475569]">Sisa Bulan Ini</p>
-                <p
-                  className={`mt-1 text-lg font-semibold tabular-nums ${
-                    monthBalance < 0 ? 'text-[#B91C1C]' : 'text-[#17202A]'
-                  }`}
+                <Link
+                  to="/riwayat"
+                  className="text-xs font-medium text-white/90 underline-offset-2 hover:text-white hover:underline"
                 >
-                  {formatRupiah(monthBalance)}
-                </p>
+                  Lihat semua
+                </Link>
+              </div>
+              <p className="mt-1 font-display text-2xl font-bold tabular-nums tracking-tight text-white">
+                {monthNetCashFlow > 0 ? '+' : ''}
+                {formatRupiah(monthNetCashFlow)}
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/15 pt-3 text-xs">
+                <div>
+                  <p className="text-[11px] text-white/70">Masuk Bulan Ini</p>
+                  <p className="font-semibold tabular-nums text-[#A7F3D0]">
+                    +{formatRupiah(monthIncome)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-white/70">Keluar Bulan Ini</p>
+                  <p className="font-semibold tabular-nums text-[#FECACA]">
+                    -{formatRupiah(monthExpense)}
+                  </p>
+                </div>
               </div>
             </div>
 
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-[#475569]">
-                Transaksi Terakhir Hari Ini
-              </p>
-              {todayTransactions.length === 0 ? (
-                <p className="rounded-md border border-dashed border-[#D5DCE4] px-3 py-5 text-center text-xs text-[#64748B]">
-                  Belum ada transaksi tercatat hari ini.
-                </p>
-              ) : (
-                <div className="border-t border-[#E6EBF0]">
-                  {todayTransactions.slice(0, 5).map((tx) => (
-                    <TransactionItem
-                      key={tx.clientId || tx.id}
-                      transaction={tx}
-                      onClick={setSelectedTx}
-                      compact
-                    />
-                  ))}
+            <div className="space-y-4 p-4 md:p-5">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border border-expense-line bg-expense-soft p-3">
+                  <p className="text-[11px] font-medium text-ink-secondary">Keluar Hari Ini</p>
+                  <p className="mt-0.5 font-display text-base font-bold tabular-nums text-expense">
+                    {formatRupiah(todayExpense)}
+                  </p>
                 </div>
-              )}
+
+                <div className="rounded-lg border border-line bg-canvas p-3">
+                  <p className="text-[11px] font-medium text-ink-secondary">Saldo Tercatat</p>
+                  <p
+                    className={`mt-0.5 font-display text-base font-bold tabular-nums ${
+                      recordedBalance < 0 ? 'text-expense' : 'text-ink'
+                    }`}
+                  >
+                    {formatRupiah(recordedBalance)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-ink-secondary">
+                  Transaksi Terakhir Hari Ini
+                </p>
+                {todayTransactions.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-line px-3 py-5 text-center text-xs text-ink-muted">
+                    Belum ada transaksi hari ini. Pilih nominal di form untuk mulai mencatat.
+                  </p>
+                ) : (
+                  <>
+                    <div className="border-t border-line-muted">
+                      {todayTransactions.slice(0, 5).map((tx) => (
+                        <TransactionItem
+                          key={tx.clientId || tx.id}
+                          transaction={tx}
+                          onClick={setSelectedTx}
+                          compact
+                        />
+                      ))}
+                    </div>
+                    {remainingTodayCount > 0 && (
+                      <Link
+                        to="/riwayat"
+                        className="block pt-1 text-center text-xs font-medium text-brand-link hover:underline"
+                      >
+                        Lihat {remainingTodayCount} transaksi hari ini lainnya
+                      </Link>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           </Card>
 
@@ -213,21 +289,63 @@ export function CatatPage() {
             currentMonth={currentMonth}
           />
 
+          {topExpenseCategories.length > 0 && (
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between border-b border-line-muted pb-2">
+                <h2 className="text-sm font-semibold text-ink">
+                  Pos Pengeluaran Terbesar
+                </h2>
+                <Link
+                  to="/analisis"
+                  className="text-xs font-medium text-brand-link hover:underline"
+                >
+                  Analisis lengkap
+                </Link>
+              </div>
+
+              <div className="space-y-2.5">
+                {topExpenseCategories.map((cat) => (
+                  <div key={cat.id} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-ink">{cat.name}</span>
+                      <span className="tabular-nums text-ink-secondary">
+                        {formatRupiah(cat.total)} ({cat.pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-sm bg-subtle">
+                      <div
+                        className="h-full"
+                        style={{
+                          width: `${Math.min(cat.pct, 100)}%`,
+                          backgroundColor: cat.color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <p className="border-t border-line-muted pt-2 text-[11px] tabular-nums text-ink-muted">
+                Total keluar 7 hari terakhir: {formatRupiah(sevenDayExpense)}
+              </p>
+            </Card>
+          )}
+
           {!isAuthenticated && !guestBannerDismissed && allTransactions.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#9CB4CE] bg-[#EAF0F6] p-3 text-xs text-[#17202A]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-brand-line bg-brand-soft px-3 py-2.5 text-xs text-ink">
               <p className="flex-1 leading-relaxed">
-                Catatan masih tersimpan di browser ini. Buat akun agar aman kalau ganti HP.
+                Data masih tersimpan di browser ini dan bisa hilang jika cache dihapus. Buat akun untuk sinkronisasi ke server.
               </p>
               <div className="flex shrink-0 items-center gap-3 font-medium">
-                <Link to="/register" className="text-[#1D4ED8] hover:underline">
+                <Link to="/register" className="text-brand-link hover:underline">
                   Daftar
                 </Link>
                 <button
                   type="button"
                   onClick={dismissGuestBanner}
-                  className="text-[#475569] hover:text-[#17202A]"
+                  className="text-ink-secondary hover:text-ink"
                 >
-                  Nanti saja
+                  Tutup
                 </button>
               </div>
             </div>

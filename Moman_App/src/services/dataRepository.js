@@ -677,6 +677,176 @@ export const dataRepository = {
     triggerDownload(csvBlob, filename);
   },
 
+  async exportBackupJson() {
+    await ensureLocalDefaultCategories();
+    const [categories, txRes, budgets] = await Promise.all([
+      this.listCategories({ includeArchived: true }),
+      this.listTransactions(),
+      this.listBudgets(),
+    ]);
+
+    const payload = {
+      version: 1,
+      app: 'Moman',
+      exportedAt: new Date().toISOString(),
+      categories: categories.filter((c) => !c.isDefault),
+      transactions: (txRes?.items || []).map((tx) => ({
+        clientId: tx.clientId || tx.id,
+        categoryId: tx.categoryId,
+        type: tx.type,
+        amount: Number(tx.amount),
+        note: tx.note || '',
+        transactionDate: String(tx.transactionDate).slice(0, 10),
+        createdAt: tx.createdAt,
+        updatedAt: tx.updatedAt,
+      })),
+      budgets: budgets.map((b) => ({
+        id: b.id,
+        period: b.period,
+        amount: Number(b.amount),
+        month: b.month || null,
+        isActive: Boolean(b.isActive),
+      })),
+    };
+
+    const dateTag = new Date().toISOString().slice(0, 10);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8;',
+    });
+    triggerDownload(blob, `moman-backup-${dateTag}.json`);
+  },
+
+  async importBackupJson(rawText) {
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      throw new Error('File backup bukan JSON yang valid.');
+    }
+
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.transactions)) {
+      throw new Error('Format file backup Moman tidak dikenali.');
+    }
+
+    await ensureLocalDefaultCategories();
+    const db = await getDb();
+    const existingCats = await db.getAll('categories');
+    const validCatIds = new Set(existingCats.map((c) => c.id));
+    const fallbackExpenseCat =
+      existingCats.find((c) => c.type === 'expense' && c.isDefault)?.id ||
+      existingCats[0]?.id;
+    const fallbackIncomeCat =
+      existingCats.find((c) => c.type === 'income' && c.isDefault)?.id ||
+      existingCats[0]?.id;
+
+    const { isAuthenticated } = useAuthStore.getState();
+    let importedCategories = 0;
+    let importedTransactions = 0;
+    let importedBudgets = 0;
+
+    if (Array.isArray(parsed.categories)) {
+      for (const cat of parsed.categories) {
+        if (!cat?.id || !cat?.name || !['expense', 'income', 'both'].includes(cat.type)) {
+          continue;
+        }
+        const record = {
+          id: String(cat.id),
+          userId: useAuthStore.getState().user?.id || null,
+          name: String(cat.name).trim().slice(0, 50),
+          type: cat.type,
+          icon: String(cat.icon || 'tag'),
+          color: String(cat.color || '#1E3A5F'),
+          isDefault: false,
+          isArchived: Boolean(cat.isArchived),
+          createdAt: cat.createdAt || new Date().toISOString(),
+        };
+        await db.put('categories', record);
+        validCatIds.add(record.id);
+        if (isAuthenticated) {
+          await enqueueSyncItem('UPSERT_CATEGORY', record);
+        }
+        importedCategories += 1;
+      }
+    }
+
+    for (const tx of parsed.transactions) {
+      const amount = Number(tx?.amount);
+      const dateStr = String(tx?.transactionDate || '').slice(0, 10);
+      if (
+        !tx ||
+        !['expense', 'income'].includes(tx.type) ||
+        !Number.isFinite(amount) ||
+        amount <= 0 ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+      ) {
+        continue;
+      }
+
+      const clientId = String(tx.clientId || tx.id || generateClientId());
+      const resolvedCatId = validCatIds.has(tx.categoryId)
+        ? tx.categoryId
+        : tx.type === 'income'
+          ? fallbackIncomeCat
+          : fallbackExpenseCat;
+
+      const record = {
+        id: clientId,
+        clientId,
+        categoryId: resolvedCatId,
+        type: tx.type,
+        amount,
+        note: tx.note ? String(tx.note).trim().slice(0, 300) : '',
+        transactionDate: dateStr,
+        createdAt: tx.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        syncPending: isAuthenticated,
+      };
+      await db.put('transactions', record);
+
+      if (isAuthenticated) {
+        await enqueueSyncItem('UPSERT_TRANSACTION', {
+          categoryId: record.categoryId,
+          type: record.type,
+          amount: record.amount,
+          note: record.note,
+          transactionDate: record.transactionDate,
+          clientId: record.clientId,
+        });
+      }
+      importedTransactions += 1;
+    }
+
+    if (Array.isArray(parsed.budgets)) {
+      for (const b of parsed.budgets) {
+        const amount = Number(b?.amount);
+        if (
+          !b ||
+          !['daily', 'monthly'].includes(b.period) ||
+          !Number.isFinite(amount) ||
+          amount <= 0
+        ) {
+          continue;
+        }
+        const record = {
+          id: String(b.id || generateClientId()),
+          period: b.period,
+          amount,
+          month: b.month ? String(b.month) : null,
+          isActive: b.isActive ?? true,
+          updatedAt: new Date().toISOString(),
+        };
+        await db.put('budgets', record);
+        if (isAuthenticated) {
+          await enqueueSyncItem('UPSERT_BUDGET', record);
+        }
+        importedBudgets += 1;
+      }
+    }
+
+    await refreshPendingCount();
+    return { importedCategories, importedTransactions, importedBudgets };
+  },
+
   refreshPendingCount,
 };
 
