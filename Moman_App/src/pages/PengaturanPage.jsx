@@ -1,25 +1,25 @@
-import { useMemo, useRef, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CategoryManagerModal } from '../components/categories/CategoryManagerModal';
-import { SyncBadge } from '../components/layout/SyncBadge';
-import { Button } from '../components/ui/Button';
-import { Card } from '../components/ui/Card';
-import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-import { CurrencyInput } from '../components/ui/CurrencyInput';
-import { Input } from '../components/ui/Input';
-import { authClient } from '../lib/authClient';
-import { CategoryIcon } from '../lib/categoryIcons';
-import { clearUserSyncedCache } from '../lib/db';
+import { useMemo, useRef, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CategoryManagerModal } from "../components/categories/CategoryManagerModal";
+import { SyncBadge } from "../components/layout/SyncBadge";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { CurrencyInput } from "../components/ui/CurrencyInput";
+import { Input } from "../components/ui/Input";
+import { authClient } from "../lib/authClient";
+import { CategoryIcon } from "../lib/categoryIcons";
+import { clearUserSyncedCache } from "../lib/db";
 import {
   formatRupiah,
   getCurrentMonthString,
   getTodayDateString,
-} from '../lib/format';
-import { dataRepository } from '../services/dataRepository';
-import { syncManager } from '../services/syncManager';
-import { useAppStore } from '../stores/useAppStore';
-import { useAuthStore } from '../stores/useAuthStore';
+} from "../lib/format";
+import { dataRepository } from "../services/dataRepository";
+import { syncManager } from "../services/syncManager";
+import { useAppStore } from "../stores/useAppStore";
+import { useAuthStore } from "../stores/useAuthStore";
 
 export function PengaturanPage() {
   const queryClient = useQueryClient();
@@ -28,14 +28,14 @@ export function PengaturanPage() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const clearAuth = useAuthStore((s) => s.clearAuth);
 
-  if (isAuthenticated) {
-    return <Navigate to="/catat" replace />;
-  }
+  // if (isAuthenticated) {
+  //   return <Navigate to="/catat" replace />;
+  // }
 
   // Profil
   const [nameDraft, setNameDraft] = useState(null);
   const [savingProfile, setSavingProfile] = useState(false);
-  const displayName = nameDraft ?? (user?.name || '');
+  const displayName = nameDraft ?? (user?.name || "");
 
   // Kategori Modal
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -46,9 +46,9 @@ export function PengaturanPage() {
   const [clearingLocal, setClearingLocal] = useState(false);
 
   // Batas Pengeluaran
-  const [budgetPeriod, setBudgetPeriod] = useState('monthly');
+  const [budgetPeriod, setBudgetPeriod] = useState("monthly");
   const [budgetAmount, setBudgetAmount] = useState(0);
-  const [budgetScope, setBudgetScope] = useState('recurring');
+  const [budgetScope, setBudgetScope] = useState("recurring");
   const [budgetMonth, setBudgetMonth] = useState(getCurrentMonthString);
 
   // Ekspor CSV & Backup JSON
@@ -61,17 +61,17 @@ export function PengaturanPage() {
   const backupInputRef = useRef(null);
 
   const { data: categories = [] } = useQuery({
-    queryKey: ['categories', 'all'],
+    queryKey: ["categories", "all"],
     queryFn: () => dataRepository.listCategories({ includeArchived: true }),
   });
 
   const { data: budgets = [] } = useQuery({
-    queryKey: ['budgets'],
+    queryKey: ["budgets"],
     queryFn: () => dataRepository.listBudgets(),
   });
 
   const { data: txData } = useQuery({
-    queryKey: ['transactions', 'all'],
+    queryKey: ["transactions", "all"],
     queryFn: () => dataRepository.listTransactions(),
   });
 
@@ -81,10 +81,18 @@ export function PengaturanPage() {
     return {
       allTransactions: all,
       todayExpense: all
-        .filter((t) => t.type === 'expense' && String(t.transactionDate).slice(0, 10) === todayStr)
+        .filter(
+          (t) =>
+            t.type === "expense" &&
+            String(t.transactionDate).slice(0, 10) === todayStr,
+        )
         .reduce((sum, t) => sum + Number(t.amount), 0),
       monthExpense: all
-        .filter((t) => t.type === 'expense' && String(t.transactionDate).slice(0, 7) === currentMonth)
+        .filter(
+          (t) =>
+            t.type === "expense" &&
+            String(t.transactionDate).slice(0, 7) === currentMonth,
+        )
         .reduce((sum, t) => sum + Number(t.amount), 0),
     };
   }, [txData, currentMonth]);
@@ -92,34 +100,35 @@ export function PengaturanPage() {
   const saveBudgetMutation = useMutation({
     mutationFn: (payload) => dataRepository.saveBudget(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
+      queryClient.invalidateQueries({ queryKey: ["budgets"] });
       setBudgetAmount(0);
-      showToast('Batas pengeluaran disimpan.');
+      showToast("Batas pengeluaran disimpan.");
     },
-    onError: (err) => showToast(err.message || 'Gagal menyimpan batas.', 'error'),
+    onError: (err) =>
+      showToast(err.message || "Gagal menyimpan batas.", "error"),
   });
 
   const toggleBudgetMutation = useMutation({
     mutationFn: ({ id, isActive }) => dataRepository.toggleBudget(id, isActive),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['budgets'] });
-      showToast('Status batas pengeluaran diperbarui.');
+      queryClient.invalidateQueries({ queryKey: ["budgets"] });
+      showToast("Status batas pengeluaran diperbarui.");
     },
   });
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!displayName.trim() || displayName.trim().length < 2) {
-      showToast('Nama tampilan minimal 2 karakter.', 'error');
+      showToast("Nama tampilan minimal 2 karakter.", "error");
       return;
     }
     setSavingProfile(true);
     try {
       await dataRepository.updateProfile(displayName.trim());
       setNameDraft(null);
-      showToast('Profil diperbarui.');
+      showToast("Profil diperbarui.");
     } catch (err) {
-      showToast(err.message || 'Gagal memperbarui profil.', 'error');
+      showToast(err.message || "Gagal memperbarui profil.", "error");
     } finally {
       setSavingProfile(false);
     }
@@ -132,7 +141,7 @@ export function PengaturanPage() {
       clearAuth();
       await clearUserSyncedCache();
       queryClient.clear();
-      showToast('Anda telah keluar dari akun.');
+      showToast("Anda telah keluar dari akun.");
     }
   };
 
@@ -143,9 +152,9 @@ export function PengaturanPage() {
       await dataRepository.refreshPendingCount();
       queryClient.invalidateQueries();
       setClearDialogOpen(false);
-      showToast('Data lokal di browser berhasil dihapus.');
+      showToast("Data lokal di browser berhasil dihapus.");
     } catch {
-      showToast('Gagal menghapus data lokal.', 'error');
+      showToast("Gagal menghapus data lokal.", "error");
     } finally {
       setClearingLocal(false);
     }
@@ -154,13 +163,13 @@ export function PengaturanPage() {
   const handleSaveBudget = async (e) => {
     e.preventDefault();
     if (!budgetAmount || budgetAmount <= 0) {
-      showToast('Masukkan nominal batas pengeluaran lebih dari Rp0.', 'error');
+      showToast("Masukkan nominal batas pengeluaran lebih dari Rp0.", "error");
       return;
     }
     await saveBudgetMutation.mutateAsync({
       period: budgetPeriod,
       amount: budgetAmount,
-      month: budgetScope === 'specific' ? budgetMonth : null,
+      month: budgetScope === "specific" ? budgetMonth : null,
       isActive: true,
     });
   };
@@ -172,9 +181,9 @@ export function PengaturanPage() {
         startDate: exportStartDate,
         endDate: exportEndDate,
       });
-      showToast('File CSV berhasil diunduh.');
+      showToast("File CSV berhasil diunduh.");
     } catch (err) {
-      showToast(err.message || 'Gagal mengekspor CSV.', 'error');
+      showToast(err.message || "Gagal mengekspor CSV.", "error");
     } finally {
       setExporting(false);
     }
@@ -184,9 +193,9 @@ export function PengaturanPage() {
     setBackingUp(true);
     try {
       await dataRepository.exportBackupJson();
-      showToast('File backup JSON berhasil diunduh.');
+      showToast("File backup JSON berhasil diunduh.");
     } catch (err) {
-      showToast(err.message || 'Gagal membuat backup.', 'error');
+      showToast(err.message || "Gagal membuat backup.", "error");
     } finally {
       setBackingUp(false);
     }
@@ -194,7 +203,7 @@ export function PengaturanPage() {
 
   const handleImportBackupFile = async (e) => {
     const file = e.target.files?.[0];
-    e.target.value = '';
+    e.target.value = "";
     if (!file) return;
 
     setImporting(true);
@@ -206,10 +215,10 @@ export function PengaturanPage() {
       }
       queryClient.invalidateQueries();
       showToast(
-        `Backup dipulihkan: ${result.importedTransactions} transaksi, ${result.importedCategories} kategori.`
+        `Backup dipulihkan: ${result.importedTransactions} transaksi, ${result.importedCategories} kategori.`,
       );
     } catch (err) {
-      showToast(err.message || 'Gagal memulihkan file backup.', 'error');
+      showToast(err.message || "Gagal memulihkan file backup.", "error");
     } finally {
       setImporting(false);
     }
@@ -280,8 +289,8 @@ export function PengaturanPage() {
                 Mode Tamu (Tersimpan di browser)
               </p>
               <p className="text-xs text-ink-secondary">
-                Masuk atau buat akun untuk menyimpan {allTransactions.length} catatan di server
-                dan sinkronisasi antar perangkat.
+                Masuk atau buat akun untuk menyimpan {allTransactions.length}{" "}
+                catatan di server dan sinkronisasi antar perangkat.
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -302,7 +311,9 @@ export function PengaturanPage() {
       <Card className="space-y-3">
         <div className="flex items-center justify-between border-b border-line-muted pb-2.5">
           <div>
-            <h2 className="text-sm font-semibold text-ink">Kategori Transaksi</h2>
+            <h2 className="text-sm font-semibold text-ink">
+              Kategori Transaksi
+            </h2>
             <p className="text-xs text-ink-muted">
               Tambah kategori buatan sendiri atau arsipkan yang tidak dipakai.
             </p>
@@ -331,10 +342,14 @@ export function PengaturanPage() {
                 className="flex items-center justify-between border-b border-line-muted px-3 py-2 text-xs last:border-b-0"
               >
                 <div className="flex items-center gap-2">
-                  <CategoryIcon name={cat.icon} color={cat.color} className="h-4 w-4" />
+                  <CategoryIcon
+                    name={cat.icon}
+                    color={cat.color}
+                    className="h-4 w-4"
+                  />
                   <span className="font-medium text-ink">
                     {cat.name}
-                    {cat.isArchived ? ' (Diarsipkan)' : ''}
+                    {cat.isArchived ? " (Diarsipkan)" : ""}
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -354,12 +369,14 @@ export function PengaturanPage() {
                       await dataRepository.updateCategory(cat.id, {
                         isArchived: !cat.isArchived,
                       });
-                      queryClient.invalidateQueries({ queryKey: ['categories'] });
-                      showToast('Status kategori diperbarui.');
+                      queryClient.invalidateQueries({
+                        queryKey: ["categories"],
+                      });
+                      showToast("Status kategori diperbarui.");
                     }}
                     className="font-medium text-ink-secondary hover:text-ink hover:underline"
                   >
-                    {cat.isArchived ? 'Aktifkan' : 'Arsipkan'}
+                    {cat.isArchived ? "Aktifkan" : "Arsipkan"}
                   </button>
                 </div>
               </div>
@@ -380,7 +397,10 @@ export function PengaturanPage() {
         <form onSubmit={handleSaveBudget} className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="space-y-1">
-              <label htmlFor="budget-period" className="block text-xs font-medium text-ink-secondary">
+              <label
+                htmlFor="budget-period"
+                className="block text-xs font-medium text-ink-secondary"
+              >
                 Periode
               </label>
               <select
@@ -395,7 +415,10 @@ export function PengaturanPage() {
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="budget-scope" className="block text-xs font-medium text-ink-secondary">
+              <label
+                htmlFor="budget-scope"
+                className="block text-xs font-medium text-ink-secondary"
+              >
                 Berlaku
               </label>
               <select
@@ -409,7 +432,7 @@ export function PengaturanPage() {
               </select>
             </div>
 
-            {budgetScope === 'specific' && (
+            {budgetScope === "specific" && (
               <Input
                 id="budget-month"
                 label="Bulan (YYYY-MM)"
@@ -439,8 +462,9 @@ export function PengaturanPage() {
         {budgets.length > 0 && (
           <div className="overflow-hidden rounded-md border border-line-muted">
             {budgets.map((b) => {
-              const spent = b.period === 'daily' ? todayExpense : monthExpense;
-              const pct = b.amount > 0 ? Math.round((spent / Number(b.amount)) * 100) : 0;
+              const spent = b.period === "daily" ? todayExpense : monthExpense;
+              const pct =
+                b.amount > 0 ? Math.round((spent / Number(b.amount)) * 100) : 0;
               return (
                 <div
                   key={b.id}
@@ -448,25 +472,29 @@ export function PengaturanPage() {
                 >
                   <div>
                     <p className="text-sm font-medium tabular-nums text-ink">
-                      {b.period === 'daily' ? 'Batas Harian' : 'Batas Bulanan'}:{' '}
+                      {b.period === "daily" ? "Batas Harian" : "Batas Bulanan"}:{" "}
                       {formatRupiah(b.amount)}
                     </p>
                     <p className="text-xs tabular-nums text-ink-muted">
-                      {b.month ? `Bulan ${b.month}` : 'Berulang tiap bulan'} — Terpakai {pct}%
+                      {b.month ? `Bulan ${b.month}` : "Berulang tiap bulan"} —
+                      Terpakai {pct}%
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() =>
-                      toggleBudgetMutation.mutate({ id: b.id, isActive: !b.isActive })
+                      toggleBudgetMutation.mutate({
+                        id: b.id,
+                        isActive: !b.isActive,
+                      })
                     }
                     className={`rounded border px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
                       b.isActive
-                        ? 'border-income-line bg-income-soft text-income'
-                        : 'border-line bg-subtle text-ink-secondary'
+                        ? "border-income-line bg-income-soft text-income"
+                        : "border-line bg-subtle text-ink-secondary"
                     }`}
                   >
-                    {b.isActive ? 'Aktif' : 'Nonaktif'}
+                    {b.isActive ? "Aktif" : "Nonaktif"}
                   </button>
                 </div>
               );
@@ -478,9 +506,12 @@ export function PengaturanPage() {
       {/* 4. Ekspor & Backup Data */}
       <Card className="space-y-4">
         <div className="border-b border-line-muted pb-2.5">
-          <h2 className="text-sm font-semibold text-ink">Ekspor & Cadangkan Data</h2>
+          <h2 className="text-sm font-semibold text-ink">
+            Ekspor & Cadangkan Data
+          </h2>
           <p className="text-xs text-ink-muted">
-            Unduh CSV untuk Excel atau buat cadangan JSON lengkap untuk dipulihkan kapan saja.
+            Unduh CSV untuk Excel atau buat cadangan JSON lengkap untuk
+            dipulihkan kapan saja.
           </p>
         </div>
 
@@ -499,13 +530,22 @@ export function PengaturanPage() {
             value={exportEndDate}
             onChange={(e) => setExportEndDate(e.target.value)}
           />
-          <Button variant="outline" onClick={handleExportCsv} loading={exporting}>
+          <Button
+            variant="outline"
+            onClick={handleExportCsv}
+            loading={exporting}
+          >
             Unduh CSV
           </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-line-muted pt-3">
-          <Button variant="secondary" size="sm" onClick={handleExportBackup} loading={backingUp}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleExportBackup}
+            loading={backingUp}
+          >
             Unduh Backup JSON
           </Button>
           <Button
@@ -531,9 +571,12 @@ export function PengaturanPage() {
       {!isAuthenticated && (
         <Card className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-sm font-semibold text-ink">Penyimpanan Browser</h2>
+            <h2 className="text-sm font-semibold text-ink">
+              Penyimpanan Browser
+            </h2>
             <p className="text-xs text-ink-muted">
-              Terdapat {allTransactions.length} transaksi tersimpan secara lokal di browser ini.
+              Terdapat {allTransactions.length} transaksi tersimpan secara lokal
+              di browser ini.
             </p>
           </div>
           <Button
@@ -557,13 +600,13 @@ export function PengaturanPage() {
         initialCategory={editingCategory}
         onCreateCategory={async (payload) => {
           await dataRepository.createCategory(payload);
-          queryClient.invalidateQueries({ queryKey: ['categories'] });
-          showToast('Kategori baru ditambahkan.');
+          queryClient.invalidateQueries({ queryKey: ["categories"] });
+          showToast("Kategori baru ditambahkan.");
         }}
         onUpdateCategory={async (id, payload) => {
           await dataRepository.updateCategory(id, payload);
-          queryClient.invalidateQueries({ queryKey: ['categories'] });
-          showToast('Kategori diperbarui.');
+          queryClient.invalidateQueries({ queryKey: ["categories"] });
+          showToast("Kategori diperbarui.");
         }}
       />
 

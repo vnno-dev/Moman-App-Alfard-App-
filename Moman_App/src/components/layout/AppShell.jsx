@@ -32,6 +32,7 @@ const NAV_ITEMS = [
 function AccountGearMenu({ user, placement = "bottom", onLogout }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!open) return undefined;
